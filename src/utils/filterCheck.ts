@@ -5,7 +5,7 @@ export interface Link {
 	readonly categories: Readonly<Record<string, string>>;
 }
 
-const FC_TIMEOUT_MS = 10_000;
+const FC_TIMEOUT_MS = 30_000;
 
 const EMPTY_RESULT: Link = Object.freeze({
 	blocked: [],
@@ -78,9 +78,19 @@ async function checkLink(url: string): Promise<Link> {
 			error instanceof Error && error.cause instanceof Error
 				? error.cause
 				: error;
+		if (cause instanceof Error && cause.name === "TimeoutError") {
+			console.error(
+				`Filter check API timed out after ${FC_TIMEOUT_MS}ms for ${url}`,
+			);
+			return EMPTY_RESULT;
+		}
+		// DOMExceptions carry a numeric legacy `code`, so only use string codes (e.g. ECONNREFUSED)
 		const code =
-			cause && typeof cause === "object" && "code" in cause
-				? String(cause.code)
+			cause &&
+			typeof cause === "object" &&
+			"code" in cause &&
+			typeof cause.code === "string"
+				? cause.code
 				: cause instanceof Error
 					? cause.name
 					: String(cause);
