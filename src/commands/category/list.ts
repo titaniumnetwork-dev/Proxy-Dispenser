@@ -45,6 +45,7 @@ export default class ListCategoriesCommand extends SubCommand {
 				.select({
 					categoryId: schema.categories.categoryId,
 					channelId: schema.categories.channelId,
+					roleId: schema.categories.roleId,
 					emojiId: schema.categories.emojiId,
 					masqrEnabled: schema.categories.masqrEnabled,
 					dispenserLimit: schema.categories.dispenserLimit,
@@ -96,13 +97,14 @@ export default class ListCategoriesCommand extends SubCommand {
 			const channel = cat.channelId
 				? ` [<#${cat.channelId}>] `
 				: " [No channel] ";
+			const role = cat.roleId ? ` [<@&${cat.roleId}>]` : " [No role]";
 			const masqr = cat.masqrEnabled ? " [Masqr]" : "";
 			const limit =
 				cat.dispenserLimit != null
 					? ` [limit: ${cat.dispenserLimit}]`
 					: " [limit: default]";
 			const position = index + 1;
-			return `${position}: ${emoji}**${cat.categoryId}**${channel}${masqr}${limit} - ${cat.linkCount} link${cat.linkCount !== 1 ? "s" : ""}`;
+			return `${position}: ${emoji}**${cat.categoryId}**${role}${channel}${masqr}${limit} - ${cat.linkCount} link${cat.linkCount !== 1 ? "s" : ""}`;
 		});
 
 		const embed = new Embed()
