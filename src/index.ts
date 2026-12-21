@@ -1,5 +1,5 @@
-import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
-setDefaultAutoSelectFamilyAttemptTimeout(500);
+import { setDefaultAutoSelectFamily } from "node:net";
+setDefaultAutoSelectFamily(false);
 import dns from "node:dns";
 dns.setDefaultResultOrder("ipv4first");
 import { Client } from "seyfert";

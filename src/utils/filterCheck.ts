@@ -5,6 +5,8 @@ export interface Link {
 	readonly categories: Readonly<Record<string, string>>;
 }
 
+const FC_TIMEOUT_MS = 10_000;
+
 const EMPTY_RESULT: Link = Object.freeze({
 	blocked: [],
 	unblocked: [],
@@ -29,10 +31,14 @@ async function checkLink(url: string): Promise<Link> {
 					"x-api-key": process.env.FC_API_KEY,
 					"Content-Type": "application/json",
 				},
+				signal: AbortSignal.timeout(FC_TIMEOUT_MS),
 			},
 		);
 
 		if (!response.ok) {
+			console.error(
+				`Filter check API returned HTTP ${response.status} for ${url}`,
+			);
 			return EMPTY_RESULT;
 		}
 
@@ -68,7 +74,19 @@ async function checkLink(url: string): Promise<Link> {
 			categories,
 		};
 	} catch (error) {
-		console.error(`Filter check API error for ${url}:`, error);
+		const cause =
+			error instanceof Error && error.cause instanceof Error
+				? error.cause
+				: error;
+		const code =
+			cause && typeof cause === "object" && "code" in cause
+				? String(cause.code)
+				: cause instanceof Error
+					? cause.name
+					: String(cause);
+		console.error(
+			`Filter check API unreachable for ${url} (${code}) — is FC_URL reachable from this host?`,
+		);
 		return EMPTY_RESULT;
 	}
 }
