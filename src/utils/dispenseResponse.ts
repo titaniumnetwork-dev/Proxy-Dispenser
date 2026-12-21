@@ -1,4 +1,5 @@
 import { dispense } from "@utils/dispenser";
+import { formatFilterFields } from "@utils/filterDisplay";
 import { ActionRow, Button, type ComponentContext, Embed } from "seyfert";
 import { ButtonStyle, MessageFlags } from "seyfert/lib/types";
 
@@ -7,6 +8,22 @@ export type DispenseResponseType =
 	| "write"
 	| "followup"
 	| "wait";
+
+const UNBLOCKED_COLUMN_LINES = 8;
+
+function unblockedFields(filterIds: readonly string[]) {
+	if (filterIds.length === 0) {
+		return [{ name: "Unblocked On", value: "Unknown", inline: false }];
+	}
+
+	return formatFilterFields(filterIds, "Unblocked On", {
+		maxLines: UNBLOCKED_COLUMN_LINES,
+	}).map((field, index) => ({
+		name: index === 0 ? field.name : "\u200b",
+		value: field.value,
+		inline: true,
+	}));
+}
 
 export async function handleDispense(
 	ctx: ComponentContext,
@@ -75,13 +92,9 @@ export async function handleDispense(
 		)
 		.addFields(
 			{ name: "Type", value: categoryId, inline: true },
-			{ name: "Link", value: `${dispensed.link}`, inline: false },
-			{
-				name: "Unblocked On",
-				value: unblocked.length > 0 ? unblocked.join(", ") : "Unknown",
-				inline: false,
-			},
 			{ name: "Remaining", value: String(dispensed.remaining), inline: true },
+			{ name: "Link", value: `${dispensed.link}`, inline: false },
+			...unblockedFields(unblocked),
 		);
 
 	const row = new ActionRow<Button>();
