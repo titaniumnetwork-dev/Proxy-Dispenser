@@ -1,18 +1,9 @@
 import { db, schema } from "@db";
+import { err, ok, type Result } from "neverthrow";
 import type { Logger } from "seyfert";
 import { t } from "try";
 
-export interface LinkAdderResult {
-	/**
-	 * Errors that occurred while inserting links into the database.
-	 * Realistically, this is the only place where errors would occur.
-	 */
-	readonly dbSuccess: boolean;
-	/**
-	 * Error that occurred while inserting links into the database.
-	 * Realistically, this is the only place where errors would occur.
-	 */
-	readonly dbError?: string;
+export interface LinkAdderSummary {
 	/**
 	 * Number of links that were inserted into the database.
 	 */
@@ -107,9 +98,11 @@ export class LinkAdder {
 	/**
 	 * Safely add links to the database.
 	 * @param links Links to add.
-	 * @returns Result of the operation.
+	 * @returns A summary of the added links, or a database error message.
 	 */
-	async add(links: string | readonly string[]): Promise<LinkAdderResult> {
+	async add(
+		links: string | readonly string[],
+	): Promise<Result<LinkAdderSummary, string>> {
 		const linksArray = Array.isArray(links) ? links : [links];
 
 		const trimmedLinks = linksArray
@@ -120,12 +113,11 @@ export class LinkAdder {
 			this.logger.warn(
 				`No valid links provided for category ${this.categoryId}`,
 			);
-			return {
-				dbSuccess: true,
+			return ok({
 				insertedCount: 0,
 				invalidLinks: [],
 				duplicateLinks: [],
-			};
+			});
 		}
 
 		const validLinks: string[] = [];
@@ -144,12 +136,11 @@ export class LinkAdder {
 		}
 
 		if (validLinks.length === 0) {
-			return {
-				dbSuccess: true,
+			return ok({
 				insertedCount: 0,
 				invalidLinks,
 				duplicateLinks: [],
-			};
+			});
 		}
 
 		const [categoryOk, categoryError, categoryResult] = await t(
@@ -166,26 +157,16 @@ export class LinkAdder {
 			this.logger.error(
 				`Failed to check category ${this.categoryId} exists: ${categoryError}`,
 			);
-			return {
-				dbSuccess: false,
-				dbError: String(categoryError),
-				insertedCount: 0,
-				invalidLinks,
-				duplicateLinks: [],
-			};
+			return err(String(categoryError));
 		}
 
 		if (!categoryResult) {
 			this.logger.warn(
 				`Category ${this.categoryId} does not exist in guild ${this.guildId}`,
 			);
-			return {
-				dbSuccess: false,
-				dbError: `Category **${this.categoryId}** does not exist. Use \`/category create\` first.`,
-				insertedCount: 0,
-				invalidLinks,
-				duplicateLinks: [],
-			};
+			return err(
+				`Category **${this.categoryId}** does not exist. Use \`/category create\` first.`,
+			);
 		}
 
 		const [existingLinksOk, existingLinkError, existingLinks] = await t(
@@ -203,13 +184,7 @@ export class LinkAdder {
 			this.logger.error(
 				`Failed to check for existing links: ${existingLinkError}`,
 			);
-			return {
-				dbSuccess: false,
-				dbError: String(existingLinkError),
-				insertedCount: 0,
-				invalidLinks,
-				duplicateLinks: [],
-			};
+			return err(String(existingLinkError));
 		}
 
 		const duplicateLinks = existingLinks?.map((l) => l.link) ?? [];
@@ -225,12 +200,11 @@ export class LinkAdder {
 		}
 
 		if (newLinks.length === 0) {
-			return {
-				dbSuccess: true,
+			return ok({
 				insertedCount: 0,
 				invalidLinks,
 				duplicateLinks,
-			};
+			});
 		}
 
 		const insertResults = await Promise.all(
@@ -254,23 +228,16 @@ export class LinkAdder {
 			this.logger.error(
 				`Failed to add ${failedInserts.length} link(s) to category ${this.categoryId}: ${firstError}`,
 			);
-			return {
-				dbSuccess: false,
-				dbError: String(firstError),
-				insertedCount,
-				invalidLinks,
-				duplicateLinks,
-			};
+			return err(String(firstError));
 		}
 
 		this.logger.info(
 			`Added ${insertedCount} ${insertedCount === 1 ? "link" : "links"} to category ${this.categoryId}`,
 		);
-		return {
-			dbSuccess: true,
+		return ok({
 			insertedCount,
 			invalidLinks,
 			duplicateLinks,
-		};
+		});
 	}
 }

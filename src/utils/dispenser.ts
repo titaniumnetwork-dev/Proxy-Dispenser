@@ -2,6 +2,7 @@ import { db, schema } from "@db";
 import { checkLink, type Link as LinkCheck } from "@utils/filterCheck";
 import { applyMasqr } from "@utils/masqr";
 import { and, eq } from "drizzle-orm";
+import { err, ok, type Result } from "neverthrow";
 import type { GuildMember, Logger, UsingClient } from "seyfert";
 import { t } from "try";
 
@@ -14,8 +15,7 @@ export interface Options {
 	readonly client: UsingClient;
 }
 
-export interface Success {
-	readonly success: true;
+export interface Dispensed {
 	readonly link: string;
 	readonly sourceLink: string;
 	readonly remaining: number;
@@ -26,12 +26,8 @@ export interface Success {
 	readonly unblocked: readonly string[];
 }
 
-export interface Failure {
-	readonly success: false;
-	readonly error: string;
-}
+export type DispenseResult = Result<Dispensed, string>;
 
-export type Result = Success | Failure;
 class DispenseRejection extends Error {
 	override readonly name = "DispenseRejection";
 }
@@ -84,16 +80,12 @@ async function findBestLinks<T extends { readonly link: string }>(
 	return best;
 }
 
-type LookupResult<T> =
-	| { readonly ok: true; readonly value: T }
-	| { readonly ok: false; readonly error: unknown };
-
 async function getLimit(
 	guildId: string,
 	categoryId: string,
 	member: GuildMember | undefined,
 	logger: Logger,
-): Promise<LookupResult<number>> {
+): Promise<Result<number, unknown>> {
 	const [guildOk, guildErr, guildRow] = await t(
 		db.query.guild.findFirst({
 			where: (g, { eq }) => eq(g.guildId, guildId),
@@ -104,7 +96,7 @@ async function getLimit(
 		logger.error(
 			`Failed to fetch guild row for limit lookup (${guildId}): ${guildErr}`,
 		);
-		return { ok: false, error: guildErr };
+		return err(guildErr);
 	}
 
 	const guildDefault = guildRow ? guildRow.monthlyLimit : 3;
@@ -121,7 +113,7 @@ async function getLimit(
 		logger.error(
 			`Failed to fetch category row for limit lookup (${guildId}/${categoryId}): ${categoryErr}`,
 		);
-		return { ok: false, error: categoryErr };
+		return err(categoryErr);
 	}
 
 	const baseLimit =
@@ -129,7 +121,7 @@ async function getLimit(
 			? categoryRow.dispenserLimit
 			: guildDefault;
 
-	if (!member) return { ok: true, value: baseLimit };
+	if (!member) return ok(baseLimit);
 
 	const limits = [baseLimit];
 	const memberRoles = member.roles.keys;
@@ -139,14 +131,14 @@ async function getLimit(
 		}
 	}
 
-	return { ok: true, value: Math.max(...limits) };
+	return ok(Math.max(...limits));
 }
 
 async function isBlacklisted(
 	guildId: string,
 	userId: string,
 	logger: Logger,
-): Promise<LookupResult<boolean>> {
+): Promise<Result<boolean, unknown>> {
 	const [guildUserOk, guildUserErr, guildUser] = await t(
 		db.query.guildUsers.findFirst({
 			where: (u, { eq, and }) =>
@@ -158,9 +150,9 @@ async function isBlacklisted(
 		logger.error(
 			`Failed to fetch guild_users row for blacklist check (${guildId}/${userId}): ${guildUserErr}`,
 		);
-		return { ok: false, error: guildUserErr };
+		return err(guildUserErr);
 	}
-	if (guildUser?.isBlacklisted) return { ok: true, value: true };
+	if (guildUser?.isBlacklisted) return ok(true);
 
 	const [globalUserOk, globalUserErr, globalUser] = await t(
 		db.query.globalUsers.findFirst({
@@ -172,28 +164,22 @@ async function isBlacklisted(
 		logger.error(
 			`Failed to fetch global_users row for blacklist check (${userId}): ${globalUserErr}`,
 		);
-		return { ok: false, error: globalUserErr };
+		return err(globalUserErr);
 	}
-	if (globalUser?.isBlacklisted) return { ok: true, value: true };
+	if (globalUser?.isBlacklisted) return ok(true);
 
-	return { ok: true, value: false };
+	return ok(false);
 }
 
-export async function dispense(options: Options): Promise<Result> {
+export async function dispense(options: Options): Promise<DispenseResult> {
 	const { guildId, categoryId, userId, member, logger, client } = options;
 
 	const blacklistResult = await isBlacklisted(guildId, userId, logger);
-	if (!blacklistResult.ok) {
-		return {
-			success: false,
-			error: "An unexpected error occurred while verifying your access.",
-		};
+	if (blacklistResult.isErr()) {
+		return err("An unexpected error occurred while verifying your access.");
 	}
 	if (blacklistResult.value) {
-		return {
-			success: false,
-			error: "You are blacklisted from receiving proxy links.",
-		};
+		return err("You are blacklisted from receiving proxy links.");
 	}
 
 	const [guildRowOk, guildRowErr, guildRow] = await t(
@@ -209,16 +195,10 @@ export async function dispense(options: Options): Promise<Result> {
 	);
 	if (!guildRowOk) {
 		logger.error(`Failed to fetch guild row for ${guildId}: ${guildRowErr}`);
-		return {
-			success: false,
-			error: "An unexpected error occurred while loading server settings.",
-		};
+		return err("An unexpected error occurred while loading server settings.");
 	}
 	if (guildRow?.isBlacklisted) {
-		return {
-			success: false,
-			error: "This server has been blacklisted from receiving proxy links.",
-		};
+		return err("This server has been blacklisted from receiving proxy links.");
 	}
 
 	const [preCatUserOk, preCatUserErr, preCatUser] = await t(
@@ -236,26 +216,17 @@ export async function dispense(options: Options): Promise<Result> {
 		logger.error(
 			`Failed category usage lookup for ${userId} in ${guildId}/${categoryId}: ${preCatUserErr}`,
 		);
-		return {
-			success: false,
-			error: "An unexpected error occurred while checking your usage.",
-		};
+		return err("An unexpected error occurred while checking your usage.");
 	}
 
 	const limitResult = await getLimit(guildId, categoryId, member, logger);
-	if (!limitResult.ok) {
-		return {
-			success: false,
-			error: "An unexpected error occurred while loading the link limit.",
-		};
+	if (limitResult.isErr()) {
+		return err("An unexpected error occurred while loading the link limit.");
 	}
 	const maxLinks = limitResult.value;
 	const preUsed = preCatUser ? preCatUser.timesUserCycle : 0;
 	if (preUsed >= maxLinks) {
-		return {
-			success: false,
-			error: `You have reached your link limit for **${categoryId}**!`,
-		};
+		return err(`You have reached your link limit for **${categoryId}**!`);
 	}
 
 	const [linksOk, linksError, allLinks] = await t(
@@ -272,17 +243,13 @@ export async function dispense(options: Options): Promise<Result> {
 			);
 		}
 		logger.error(`Failed to fetch links: ${linksError}`);
-		return {
-			success: false,
-			error: "An unexpected error occurred while fetching links.",
-		};
+		return err("An unexpected error occurred while fetching links.");
 	}
 
 	if (allLinks.length === 0) {
-		return {
-			success: false,
-			error: `No proxy links are available for **${categoryId}** at this time.`,
-		};
+		return err(
+			`No proxy links are available for **${categoryId}** at this time.`,
+		);
 	}
 
 	const [preUserOk, preUserErr, preUser] = await t(
@@ -296,20 +263,15 @@ export async function dispense(options: Options): Promise<Result> {
 		logger.error(
 			`Failed received links lookup for ${userId} in ${guildId}: ${preUserErr}`,
 		);
-		return {
-			success: false,
-			error: "An unexpected error occurred while checking your history.",
-		};
+		return err("An unexpected error occurred while checking your history.");
 	}
 	const preReceivedLinks = preUser ? (preUser.receivedLinks ?? []) : [];
 	const available = allLinks.filter((l) => !preReceivedLinks.includes(l.link));
 
 	if (available.length === 0) {
-		return {
-			success: false,
-			error:
-				"No new proxy links are available at this time. You have received all available links for this service.",
-		};
+		return err(
+			"No new proxy links are available at this time. You have received all available links for this service.",
+		);
 	}
 
 	const [catOk, catError, catRow] = await t(
@@ -323,10 +285,7 @@ export async function dispense(options: Options): Promise<Result> {
 		logger.error(
 			`Failed to fetch category settings for ${guildId}/${categoryId}: ${catError}`,
 		);
-		return {
-			success: false,
-			error: "An unexpected error occurred while loading category settings.",
-		};
+		return err("An unexpected error occurred while loading category settings.");
 	}
 
 	const priorityEnabled = Boolean(catRow?.filterApiEnabled);
@@ -349,22 +308,16 @@ export async function dispense(options: Options): Promise<Result> {
 	const randomIndex = Math.floor(Math.random() * sortedAvailable.length);
 	const selectedLink = sortedAvailable[randomIndex];
 	if (!selectedLink) {
-		return {
-			success: false,
-			error: "An unexpected error occurred while selecting a link.",
-		};
+		return err("An unexpected error occurred while selecting a link.");
 	}
 
 	let deliveredLink = selectedLink.link;
 	if (catRow?.masqrEnabled) {
 		const masqrResult = await applyMasqr(selectedLink.link);
-		if (!masqrResult.ok) {
-			return {
-				success: false,
-				error: masqrResult.error,
-			};
+		if (masqrResult.isErr()) {
+			return err(masqrResult.error);
 		}
-		deliveredLink = masqrResult.link;
+		deliveredLink = masqrResult.value.link;
 	}
 
 	const [txOk, txErr, txResult] = t(() =>
@@ -468,15 +421,12 @@ export async function dispense(options: Options): Promise<Result> {
 
 	if (!txOk) {
 		if (txErr instanceof DispenseRejection) {
-			return { success: false, error: txErr.message };
+			return err(txErr.message);
 		}
 		logger.error(
 			`Dispense transaction failed for ${userId} in ${guildId}/${categoryId}: ${txErr}`,
 		);
-		return {
-			success: false,
-			error: "An unexpected error occurred while updating your record.",
-		};
+		return err("An unexpected error occurred while updating your record.");
 	}
 
 	const { used } = txResult;
@@ -528,8 +478,7 @@ export async function dispense(options: Options): Promise<Result> {
 				.unblocked
 		: [];
 
-	return {
-		success: true,
+	return ok({
 		link: deliveredLink,
 		sourceLink: selectedLink.link,
 		remaining,
@@ -537,5 +486,5 @@ export async function dispense(options: Options): Promise<Result> {
 		filterFallback,
 		priorityEnabled,
 		unblocked,
-	};
+	});
 }

@@ -99,17 +99,15 @@ export default class AddLinksModal extends ModalCommand {
 
 		const linkAddResult = await linkAdder.add(links);
 
-		if (!linkAddResult.dbSuccess) {
+		if (linkAddResult.isErr()) {
 			return ctx.editOrReply({
-				content:
-					linkAddResult.dbError ??
-					`Failed to add links to category **${categoryId}**`,
+				content: linkAddResult.error,
 				flags: MessageFlags.Ephemeral,
 			});
 		}
 
 		const listResponse = createLinkResponse({
-			linkAddResult,
+			linkAddResult: linkAddResult.value,
 			categoryId,
 			ephemeral,
 		});

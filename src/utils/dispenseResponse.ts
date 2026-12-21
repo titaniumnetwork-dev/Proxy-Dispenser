@@ -50,7 +50,7 @@ export async function handleDispense(
 		client: ctx.client,
 	});
 
-	if (!result.success) {
+	if (result.isErr()) {
 		await (waitMessage
 			? waitMessage.edit({
 					content: result.error,
@@ -62,35 +62,36 @@ export async function handleDispense(
 		return;
 	}
 
-	const { unblocked } = result;
+	const dispensed = result.value;
+	const { unblocked } = dispensed;
 
 	const embed = new Embed()
 		.setColor("#5865F2")
 		.setTitle("Proxy Delivery")
 		.setDescription(
-			result.filterFallback
+			dispensed.filterFallback
 				? "No links matched your filter preferences. Here's a random link instead."
 				: "Enjoy your brand new proxy link!",
 		)
 		.addFields(
 			{ name: "Type", value: categoryId, inline: true },
-			{ name: "Link", value: `${result.link}`, inline: false },
+			{ name: "Link", value: `${dispensed.link}`, inline: false },
 			{
 				name: "Unblocked On",
 				value: unblocked.length > 0 ? unblocked.join(", ") : "Unknown",
 				inline: false,
 			},
-			{ name: "Remaining", value: String(result.remaining), inline: true },
+			{ name: "Remaining", value: String(dispensed.remaining), inline: true },
 		);
 
 	const row = new ActionRow<Button>();
 	const openButton = new Button()
 		.setLabel("Open")
 		.setStyle(ButtonStyle.Link)
-		.setURL(result.link);
+		.setURL(dispensed.link);
 	row.addComponents(openButton);
 
-	if (result.remaining > 0 && result.hasMore) {
+	if (dispensed.remaining > 0 && dispensed.hasMore) {
 		const requestAnother = new Button()
 			.setLabel("Request Another")
 			.setStyle(ButtonStyle.Secondary)
@@ -98,7 +99,7 @@ export async function handleDispense(
 		row.addComponents(requestAnother);
 	}
 
-	const reportCustomId = `report:${categoryId}:${result.sourceLink}`;
+	const reportCustomId = `report:${categoryId}:${dispensed.sourceLink}`;
 	const reportButton = new Button()
 		.setCustomId(reportCustomId.slice(0, 100))
 		.setStyle(ButtonStyle.Danger)

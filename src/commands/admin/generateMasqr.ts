@@ -30,8 +30,9 @@ export class GenerateMasqrCommand extends SubCommand {
 	override async run(ctx: CommandContext<typeof options>) {
 		const [masqrOk, masqrErr, masqr] = await t(applyMasqr(ctx.options.query));
 
-		if (!masqrOk || !masqr.ok) {
-			ctx.client.logger.error(`Failed to masqr link: ${masqrErr}`);
+		const failure = !masqrOk ? masqrErr : masqr.isErr() ? masqr.error : null;
+		if (!masqrOk || masqr.isErr()) {
+			ctx.client.logger.error(`Failed to masqr link: ${failure}`);
 			await ctx.editOrReply({
 				embeds: [createUnexpectedErrorEmbed("making ")],
 				flags: MessageFlags.Ephemeral,
@@ -39,8 +40,9 @@ export class GenerateMasqrCommand extends SubCommand {
 			return;
 		}
 
+		const { link, expires } = masqr.value;
 		return ctx.editOrReply({
-			content: `\`${masqr.link}\`\nExpires on ${new Date(masqr.expires).toLocaleString()} Eastern Time`,
+			content: `\`${link}\`\nExpires on ${new Date(expires).toLocaleString()} Eastern Time`,
 		});
 	}
 }

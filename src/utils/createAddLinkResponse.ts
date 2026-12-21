@@ -3,7 +3,7 @@
  * @module utils/link-response-builder
  */
 
-import type { LinkAdderResult } from "@utils/linkAdder";
+import type { LinkAdderSummary } from "@utils/linkAdder";
 import {
 	calculateTemplateSpace,
 	LIST_PLACEHOLDER,
@@ -14,7 +14,7 @@ export interface LinkResponseOptions {
 	/**
 	 * Result from calling `LinkAdder.add()`
 	 */
-	linkAddResult: LinkAdderResult;
+	linkAddResult: LinkAdderSummary;
 	/**
 	 * Category ID for context in messages.
 	 */

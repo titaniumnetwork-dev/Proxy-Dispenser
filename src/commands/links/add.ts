@@ -76,21 +76,19 @@ export default class AddCommand extends SubCommand {
 		});
 
 		const linkAdderResult = await linkAdder.add(links);
-		if (!linkAdderResult.dbSuccess) {
+		if (linkAdderResult.isErr()) {
 			ctx.client.logger.error(
-				`Failed to add links to category ${categoryId}: ${linkAdderResult.dbError}`,
+				`Failed to add links to category ${categoryId}: ${linkAdderResult.error}`,
 			);
 			await ctx.editOrReply({
-				content:
-					linkAdderResult.dbError ??
-					`An unexpected error occurred while adding links to category **${categoryId}**`,
+				content: linkAdderResult.error,
 				flags,
 			});
 			return;
 		}
 
 		const linkResponse = createLinkResponse({
-			linkAddResult: linkAdderResult,
+			linkAddResult: linkAdderResult.value,
 			categoryId,
 			ephemeral: ctx.options.ephemeral ?? true,
 		});
