@@ -11,7 +11,8 @@ import RemoveAllCommand from "./links/removeAll";
 
 @Declare({
 	name: "links",
-	description: "Manage links for your server's panel (link admins only)",
+	description:
+		"Manage links for your server's panel (link admins or category roles)",
 	integrationTypes: ["GuildInstall"],
 	contexts: ["Guild"],
 	defaultMemberPermissions: ["ManageRoles"],

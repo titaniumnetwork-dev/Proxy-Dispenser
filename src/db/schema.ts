@@ -140,6 +140,7 @@ export const categories = sqliteTable(
 		filterApiEnabled: integer("filter_api_enabled").notNull().default(1),
 		dispenserLimit: integer("dispenser_limit"),
 		masqrEnabled: integer("masqr_enabled").notNull().default(0),
+		roleId: snowflake("role_id"),
 	},
 	(t) => [
 		primaryKey({ columns: [t.guildId, t.categoryId] }),

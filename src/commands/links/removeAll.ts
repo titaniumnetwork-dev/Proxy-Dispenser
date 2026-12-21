@@ -1,5 +1,9 @@
 import { db, schema } from "@db";
-import { categoryAutocomplete } from "@utils/autocomplete";
+import { manageableCategoryAutocomplete } from "@utils/autocomplete";
+import {
+	canManageCategory,
+	NO_CATEGORY_PERMISSION_MESSAGE,
+} from "@utils/categoryPermissions";
 import {
 	createSlashCommandErrorEmbed,
 	createUnexpectedErrorEmbed,
@@ -20,7 +24,7 @@ const options = {
 	category: createStringOption({
 		description: "The category to remove all links from",
 		required: true,
-		autocomplete: categoryAutocomplete,
+		autocomplete: manageableCategoryAutocomplete,
 	}),
 	ephemeral: createBooleanOption({
 		description: "Whether or not only you can see this",
@@ -47,6 +51,14 @@ export default class RemoveAllCommand extends SubCommand {
 		const flags = ctx.options.ephemeral ? MessageFlags.Ephemeral : undefined;
 		const guildId = ctx.guildId;
 		const categoryId = ctx.options.category;
+
+		if (!(await canManageCategory(guildId, categoryId, ctx.member))) {
+			await ctx.editOrReply({
+				content: NO_CATEGORY_PERMISSION_MESSAGE,
+				flags: MessageFlags.Ephemeral,
+			});
+			return;
+		}
 
 		const [fetchOk, fetchError, linkRows] = await t(
 			db.query.links.findMany({

@@ -6,7 +6,8 @@
 import { filters } from "@../config.json";
 import { DISCORD_MAX_CHOICES } from "@consts";
 import { db, schema } from "@db";
-import { and, asc, desc, eq, like, sql } from "drizzle-orm";
+import { getManageableCategories } from "@utils/categoryPermissions";
+import { and, asc, desc, eq, inArray, like, type SQL, sql } from "drizzle-orm";
 import type { AutocompleteInteraction } from "seyfert";
 import { t } from "try";
 
@@ -17,6 +18,23 @@ function escapeLikePattern(input: string): string {
 export async function categoryAutocomplete(
 	interaction: AutocompleteInteraction,
 ) {
+	return respondWithCategories(interaction, false);
+}
+
+/**
+ * Category autocomplete that only suggests categories the member can manage
+ * (all categories for link admins, otherwise those whose role they hold).
+ */
+export async function manageableCategoryAutocomplete(
+	interaction: AutocompleteInteraction,
+) {
+	return respondWithCategories(interaction, true);
+}
+
+async function respondWithCategories(
+	interaction: AutocompleteInteraction,
+	onlyManageable: boolean,
+) {
 	if (!interaction.guildId) {
 		return interaction.respond([]);
 	}
@@ -24,7 +42,19 @@ export async function categoryAutocomplete(
 	const guildId = interaction.guildId;
 	const input = interaction.getInput();
 
-	const whereConditions = [eq(schema.categories.guildId, guildId)];
+	const whereConditions: SQL[] = [eq(schema.categories.guildId, guildId)];
+	if (onlyManageable) {
+		const manageable = await getManageableCategories(
+			guildId,
+			interaction.member,
+		);
+		if (manageable !== "all") {
+			if (manageable.size === 0) return interaction.respond([]);
+			whereConditions.push(
+				inArray(schema.categories.categoryId, [...manageable]),
+			);
+		}
+	}
 	if (input) {
 		whereConditions.push(
 			like(schema.categories.categoryId, `%${escapeLikePattern(input)}%`),
@@ -69,7 +99,8 @@ export const filterOptions = Object.entries(filters).map(([value, entry]) => ({
 }));
 
 /**
- * Autocomplete handler for links.
+ * Autocomplete handler for links. Only suggests links in categories the
+ * member can manage.
  * Meant to be used on string options in Seyfert slash commands.
  * @param interaction Seyfert autocomplete interaction.
  * @returns Seyfert autocomplete response.
@@ -82,7 +113,12 @@ export async function linkAutocomplete(interaction: AutocompleteInteraction) {
 	const guildId = interaction.guildId;
 	const input = interaction.getInput();
 
-	const whereConditions = [eq(schema.links.guildId, guildId)];
+	const whereConditions: SQL[] = [eq(schema.links.guildId, guildId)];
+	const manageable = await getManageableCategories(guildId, interaction.member);
+	if (manageable !== "all") {
+		if (manageable.size === 0) return interaction.respond([]);
+		whereConditions.push(inArray(schema.links.categoryId, [...manageable]));
+	}
 	if (input) {
 		whereConditions.push(
 			like(schema.links.link, `%${escapeLikePattern(input)}%`),

@@ -51,7 +51,7 @@ export default class ChannelCommand extends SubCommand {
 
 		const flags = ctx.options.ephemeral ? MessageFlags.Ephemeral : undefined;
 		const categoryId = ctx.options.category;
-		const channelId = ctx.options.channel?.id;
+		const channelId = ctx.options.channel?.id ?? "";
 
 		const [resultOk, resultErr, result] = await t(
 			db

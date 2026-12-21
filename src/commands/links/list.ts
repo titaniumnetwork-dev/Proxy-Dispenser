@@ -4,7 +4,11 @@
 
 import { filters } from "@../config.json";
 import { db, schema } from "@db";
-import { categoryAutocomplete } from "@utils/autocomplete";
+import { manageableCategoryAutocomplete } from "@utils/autocomplete";
+import {
+	getManageableCategories,
+	NO_CATEGORY_PERMISSION_MESSAGE,
+} from "@utils/categoryPermissions";
 import { checkLinks } from "@utils/filterCheck";
 import { getFilterName } from "@utils/filterDisplay";
 import {
@@ -29,7 +33,7 @@ const options = {
 	category: createStringOption({
 		description: "The category to list links from",
 		required: false,
-		autocomplete: categoryAutocomplete,
+		autocomplete: manageableCategoryAutocomplete,
 	}),
 	"raw-json": createBooleanOption({
 		description:
@@ -65,7 +69,20 @@ export default class ListCommand extends SubCommand {
 		const flags = ctx.options.ephemeral ? MessageFlags.Ephemeral : undefined;
 		const guildId = ctx.guildId;
 
-		const [ok, error, links] = await t(
+		const manageable = await getManageableCategories(guildId, ctx.member);
+		if (
+			manageable !== "all" &&
+			(manageable.size === 0 ||
+				(ctx.options.category && !manageable.has(ctx.options.category)))
+		) {
+			await ctx.editOrReply({
+				content: NO_CATEGORY_PERMISSION_MESSAGE,
+				flags: MessageFlags.Ephemeral,
+			});
+			return;
+		}
+
+		const [ok, error, allLinks] = await t(
 			db.query.links.findMany({
 				where: (links, { eq, and }) =>
 					ctx.options.category
@@ -75,6 +92,9 @@ export default class ListCommand extends SubCommand {
 							)
 						: eq(links.guildId, guildId),
 			}),
+		);
+		const links = allLinks?.filter(
+			(link) => manageable === "all" || manageable.has(link.categoryId),
 		);
 		if (!ok || !links) {
 			ctx.client.logger.error(`Failed to list links: ${error}`);

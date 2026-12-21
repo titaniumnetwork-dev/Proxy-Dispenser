@@ -1,5 +1,9 @@
 import { DISCORD_ID_SEPARATOR } from "@consts";
 import {
+	canManageCategory,
+	NO_CATEGORY_PERMISSION_MESSAGE,
+} from "@utils/categoryPermissions";
+import {
 	createLinkResponse,
 	LinkResponseType,
 } from "@utils/createAddLinkResponse";
@@ -73,6 +77,13 @@ export default class AddLinksModal extends ModalCommand {
 				`No category ID found in custom ID: ${ctx.customId}`,
 			);
 			return;
+		}
+
+		if (!(await canManageCategory(ctx.guildId, categoryId, ctx.member))) {
+			return ctx.write({
+				content: NO_CATEGORY_PERMISSION_MESSAGE,
+				flags: MessageFlags.Ephemeral,
+			});
 		}
 
 		const linksRaw = ctx.interaction.getInputValue("links", true) as string;

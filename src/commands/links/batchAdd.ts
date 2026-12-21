@@ -5,7 +5,12 @@ import {
 } from "@components/batchAddFormLinksModal";
 import { DISCORD_ID_PARTS } from "@consts";
 import { db } from "@db";
-import { categoryAutocomplete } from "@utils/autocomplete";
+import { manageableCategoryAutocomplete } from "@utils/autocomplete";
+import {
+	canManageCategory,
+	getManageableCategories,
+	NO_CATEGORY_PERMISSION_MESSAGE,
+} from "@utils/categoryPermissions";
 import {
 	createSlashCommandErrorEmbed,
 	createUnexpectedErrorEmbed,
@@ -32,7 +37,7 @@ const options = {
 	category: createStringOption({
 		description: "The category to add the links to",
 		required: false,
-		autocomplete: categoryAutocomplete,
+		autocomplete: manageableCategoryAutocomplete,
 	}),
 	ephemeral: createBooleanOption({
 		description: "Whether or not only you can see this",
@@ -62,12 +67,21 @@ export default class AddFormCommand extends SubCommand {
 		const categoryId = ctx.options.category as string | undefined;
 
 		if (categoryId) {
+			if (!(await canManageCategory(guildId, categoryId, ctx.member))) {
+				await ctx.editOrReply({
+					content: NO_CATEGORY_PERMISSION_MESSAGE,
+					flags: MessageFlags.Ephemeral,
+				});
+				return;
+			}
 			const modal = this.createLinksModal(categoryId, ephemeral !== undefined);
 			await ctx.interaction.modal(modal);
 			return;
 		}
 
-		const [ok, error, categories] = await t(
+		const manageable = await getManageableCategories(guildId, ctx.member);
+
+		const [ok, error, allCategories] = await t(
 			db.query.categories.findMany({
 				where: (categories, { eq }) => eq(categories.guildId, guildId),
 				columns: { categoryId: true },
@@ -77,11 +91,22 @@ export default class AddFormCommand extends SubCommand {
 				],
 			}),
 		);
+		const categories = allCategories?.filter(
+			(c) => manageable === "all" || manageable.has(c.categoryId),
+		);
 		if (!ok || !categories) {
 			ctx.client.logger.error(`Failed to fetch categories: ${error}`);
 			await ctx.editOrReply({
 				embeds: [createUnexpectedErrorEmbed("fetching categories")],
 				flags: ephemeral,
+			});
+			return;
+		}
+
+		if (categories.length === 0 && manageable !== "all") {
+			await ctx.editOrReply({
+				content: NO_CATEGORY_PERMISSION_MESSAGE,
+				flags: MessageFlags.Ephemeral,
 			});
 			return;
 		}

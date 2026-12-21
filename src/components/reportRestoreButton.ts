@@ -1,4 +1,8 @@
 import { db, schema } from "@db";
+import {
+	canManageCategory,
+	NO_CATEGORY_PERMISSION_MESSAGE,
+} from "@utils/categoryPermissions";
 import { and, eq } from "drizzle-orm";
 import { ComponentCommand, type ComponentContext, Embed } from "seyfert";
 import { MessageFlags } from "seyfert/lib/types";
@@ -29,6 +33,14 @@ export default class ReportRestoreButton extends ComponentCommand {
 		if (!userId || !categoryId || !link) {
 			await ctx.interaction.editOrReply({
 				content: "Invalid restore details on this report.",
+				flags: MessageFlags.Ephemeral,
+			});
+			return;
+		}
+
+		if (!(await canManageCategory(guildId, categoryId, ctx.member))) {
+			await ctx.interaction.editOrReply({
+				content: NO_CATEGORY_PERMISSION_MESSAGE,
 				flags: MessageFlags.Ephemeral,
 			});
 			return;

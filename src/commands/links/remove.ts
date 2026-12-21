@@ -4,7 +4,14 @@
 
 import { IDLE_TIMEOUT } from "@consts";
 import { db, schema } from "@db";
-import { categoryAutocomplete, linkAutocomplete } from "@utils/autocomplete";
+import {
+	linkAutocomplete,
+	manageableCategoryAutocomplete,
+} from "@utils/autocomplete";
+import {
+	getManageableCategories,
+	NO_CATEGORY_PERMISSION_MESSAGE,
+} from "@utils/categoryPermissions";
 import {
 	ButtonPaginator,
 	PaginatorButtonId,
@@ -35,7 +42,7 @@ const options = {
 		description:
 			"The category of the link. Use this if the link exists in multiple categories.",
 		required: false,
-		autocomplete: categoryAutocomplete,
+		autocomplete: manageableCategoryAutocomplete,
 	}),
 	ephemeral: createBooleanOption({
 		description: "Whether or not only you can see this",
@@ -64,7 +71,23 @@ export default class RemoveCommand extends SubCommand {
 		const link = ctx.options.link;
 		const category = ctx.options.category;
 
-		const [ok, error, matchingLinks] = await t(
+		const manageable = await getManageableCategories(guildId, ctx.member);
+		if (manageable !== "all" && manageable.size === 0) {
+			await ctx.editOrReply({
+				content: NO_CATEGORY_PERMISSION_MESSAGE,
+				flags: MessageFlags.Ephemeral,
+			});
+			return;
+		}
+		if (category && manageable !== "all" && !manageable.has(category)) {
+			await ctx.editOrReply({
+				content: NO_CATEGORY_PERMISSION_MESSAGE,
+				flags: MessageFlags.Ephemeral,
+			});
+			return;
+		}
+
+		const [ok, error, allMatchingLinks] = await t(
 			db.query.links.findMany({
 				where: (links, { eq, and }) =>
 					and(eq(links.guildId, guildId), eq(links.link, link)),
@@ -73,9 +96,12 @@ export default class RemoveCommand extends SubCommand {
 		if (error) {
 			ctx.client.logger.error(`Failed to find link: ${error}`);
 		}
-		if (!matchingLinks) {
+		if (!allMatchingLinks) {
 			ctx.client.logger.error(`Links query returned an unexpected null result`);
 		}
+		const matchingLinks = allMatchingLinks?.filter(
+			(match) => manageable === "all" || manageable.has(match.categoryId),
+		);
 		if (!ok || !matchingLinks) {
 			await ctx.editOrReply({
 				embeds: [createUnexpectedErrorEmbed(`finding link \`${link}\``)],

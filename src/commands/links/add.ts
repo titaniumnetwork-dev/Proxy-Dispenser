@@ -1,7 +1,11 @@
 /**
  * @fileoverview A slash subcommand to add a link to a guild.
  */
-import { categoryAutocomplete } from "@utils/autocomplete";
+import { manageableCategoryAutocomplete } from "@utils/autocomplete";
+import {
+	canManageCategory,
+	NO_CATEGORY_PERMISSION_MESSAGE,
+} from "@utils/categoryPermissions";
 import {
 	createLinkResponse,
 	LinkResponseType,
@@ -26,7 +30,7 @@ const options = {
 	category: createStringOption({
 		description: "The category to add the links to",
 		required: true,
-		autocomplete: categoryAutocomplete,
+		autocomplete: manageableCategoryAutocomplete,
 	}),
 	ephemeral: createBooleanOption({
 		description: "Whether or not only you can see this",
@@ -54,6 +58,14 @@ export default class AddCommand extends SubCommand {
 		const link = ctx.options.link as string;
 		const categoryId = ctx.options.category as string;
 		const links = LinkAdder.parseLinks(link);
+
+		if (!(await canManageCategory(ctx.guildId, categoryId, ctx.member))) {
+			await ctx.editOrReply({
+				content: NO_CATEGORY_PERMISSION_MESSAGE,
+				flags: MessageFlags.Ephemeral,
+			});
+			return;
+		}
 
 		// TODO: Warn about duplicates across categories
 

@@ -4,6 +4,10 @@ import {
 	createSelectCustomID,
 } from "@components/batchAddFormLinksModal";
 import { DISCORD_ID_PARTS } from "@consts";
+import {
+	canManageCategory,
+	NO_CATEGORY_PERMISSION_MESSAGE,
+} from "@utils/categoryPermissions";
 import { ComponentCommand, type ComponentContext, Modal } from "seyfert";
 import { MessageFlags } from "seyfert/lib/types";
 
@@ -21,6 +25,17 @@ export default class BatchAddCategorySelect extends ComponentCommand {
 		if (!categoryId) {
 			await ctx.interaction.write({
 				content: "No category selected.",
+				flags: MessageFlags.Ephemeral,
+			});
+			return;
+		}
+
+		if (
+			!ctx.guildId ||
+			!(await canManageCategory(ctx.guildId, categoryId, ctx.member))
+		) {
+			await ctx.interaction.write({
+				content: NO_CATEGORY_PERMISSION_MESSAGE,
 				flags: MessageFlags.Ephemeral,
 			});
 			return;

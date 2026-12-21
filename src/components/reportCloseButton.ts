@@ -1,3 +1,7 @@
+import {
+	canManageCategory,
+	NO_CATEGORY_PERMISSION_MESSAGE,
+} from "@utils/categoryPermissions";
 import { ComponentCommand, type ComponentContext, Embed } from "seyfert";
 import { MessageFlags } from "seyfert/lib/types";
 import { t } from "try";
@@ -15,6 +19,18 @@ export default class ReportCloseButton extends ComponentCommand {
 		if (!ctx.guildId) {
 			await ctx.interaction.editOrReply({
 				content: "This can only be used in a server.",
+				flags: MessageFlags.Ephemeral,
+			});
+			return;
+		}
+
+		const [, , categoryId] = ctx.customId.split(":");
+		if (
+			!categoryId ||
+			!(await canManageCategory(ctx.guildId, categoryId, ctx.member))
+		) {
+			await ctx.interaction.editOrReply({
+				content: NO_CATEGORY_PERMISSION_MESSAGE,
 				flags: MessageFlags.Ephemeral,
 			});
 			return;

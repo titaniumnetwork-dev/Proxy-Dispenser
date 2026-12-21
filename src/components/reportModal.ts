@@ -90,7 +90,7 @@ export default class ReportModal extends ModalCommand {
 			db.query.categories.findFirst({
 				where: (c, { eq, and }) =>
 					and(eq(c.guildId, guildId), eq(c.categoryId, categoryId)),
-				columns: { channelId: true, emojiId: true },
+				columns: { channelId: true, emojiId: true, roleId: true },
 			}),
 		);
 		if (!categoryOk || !categoryRow) {
@@ -105,9 +105,9 @@ export default class ReportModal extends ModalCommand {
 		}
 
 		const targetChannelId =
-			categoryRow.channelId ??
-			guildRow.reportsChannelId ??
-			guildRow.logChannelBlockedLinkReports ??
+			categoryRow.channelId ||
+			guildRow.reportsChannelId ||
+			guildRow.logChannelBlockedLinkReports ||
 			guildRow.logChannelId;
 
 		if (!targetChannelId) {
@@ -147,6 +147,10 @@ export default class ReportModal extends ModalCommand {
 
 		const [sendOk, sendError] = await t(
 			ctx.client.messages.write(targetChannelId, {
+				content: categoryRow.roleId ? `<@&${categoryRow.roleId}>` : undefined,
+				allowed_mentions: categoryRow.roleId
+					? { roles: [categoryRow.roleId] }
+					: { parse: [] },
 				embeds: [reportEmbed],
 				components: [row],
 			}),

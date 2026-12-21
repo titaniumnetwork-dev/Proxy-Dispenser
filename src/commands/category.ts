@@ -1,12 +1,13 @@
 import { Command, Declare, Options } from "seyfert";
+import ChannelCommand from "./category/channel";
 import CreateCategoryCommand from "./category/create";
 import DeleteCategoryCommand from "./category/delete";
+import EmojiCommand from "./category/emoji";
 import SetLimitCommand from "./category/limit";
 import ListCategoriesCommand from "./category/list";
 import RenameCategoryCommand from "./category/rename";
 import ReorderCategoryCommand from "./category/reorder";
-import EmojiCommand from "./category/emoji";
-import ChannelCommand from "./category/channel";
+import RoleCommand from "./category/role";
 import ToggleFilterApiCommand from "./category/toggleFilterApi";
 import ToggleMasqrCommand from "./category/toggleMasqr";
 
@@ -23,6 +24,7 @@ import ToggleMasqrCommand from "./category/toggleMasqr";
 	DeleteCategoryCommand,
 	EmojiCommand,
 	ChannelCommand,
+	RoleCommand,
 	ListCategoriesCommand,
 	ReorderCategoryCommand,
 	SetLimitCommand,
