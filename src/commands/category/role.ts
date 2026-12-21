@@ -25,7 +25,7 @@ const options = {
 	}),
 	role: createRoleOption({
 		description:
-			"Role that can manage this category's links and reports, and gets pinged for reports (leave empty to remove)",
+			"Role that manages this category's links/reports and gets pinged (leave empty to remove)",
 		required: false,
 	}),
 	ephemeral: createBooleanOption({
