@@ -14,12 +14,22 @@ const EMPTY_RESULT: Link = Object.freeze({
 	categories: {},
 });
 
+function isFilterCheckConfigured(): boolean {
+	return Boolean(process.env.FC_URL && process.env.FC_API_KEY);
+}
+
+/** Checks a URL live, returning an empty result if the check fails. */
 async function checkLink(url: string): Promise<Link> {
-	if (!process.env.FC_URL || !process.env.FC_API_KEY) {
+	return (await requestLinkCheck(url)) ?? EMPTY_RESULT;
+}
+
+/** Checks a URL live, returning null if the check fails (so failures can be told apart from empty results). */
+async function requestLinkCheck(url: string): Promise<Link | null> {
+	if (!isFilterCheckConfigured()) {
 		console.error(
 			"Filter check API is not configured (missing FC_URL or FC_API_KEY)",
 		);
-		return EMPTY_RESULT;
+		return null;
 	}
 
 	try {
@@ -39,7 +49,7 @@ async function checkLink(url: string): Promise<Link> {
 			console.error(
 				`Filter check API returned HTTP ${response.status} for ${url}`,
 			);
-			return EMPTY_RESULT;
+			return null;
 		}
 
 		const result = (await response.json()) as {
@@ -82,7 +92,7 @@ async function checkLink(url: string): Promise<Link> {
 			console.error(
 				`Filter check API timed out after ${FC_TIMEOUT_MS}ms for ${url}`,
 			);
-			return EMPTY_RESULT;
+			return null;
 		}
 		// DOMExceptions carry a numeric legacy `code`, so only use string codes (e.g. ECONNREFUSED)
 		const code =
@@ -97,7 +107,7 @@ async function checkLink(url: string): Promise<Link> {
 		console.error(
 			`Filter check API unreachable for ${url} (${code}) — is FC_URL reachable from this host?`,
 		);
-		return EMPTY_RESULT;
+		return null;
 	}
 }
 
@@ -121,4 +131,4 @@ async function checkLinks(
 	return results;
 }
 
-export { checkLink, checkLinks };
+export { checkLink, checkLinks, isFilterCheckConfigured, requestLinkCheck };

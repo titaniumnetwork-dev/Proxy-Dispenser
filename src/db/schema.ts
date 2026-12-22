@@ -202,6 +202,35 @@ export const links = sqliteTable(
 	],
 );
 
+/**
+ * Cached filter check results, keyed by URL so a link shared between guilds or
+ * categories is only checked once. Kept fresh by the background refresher in
+ * `@utils/linkCheckCache`; rows for links that no longer exist are pruned.
+ */
+export const linkChecks = sqliteTable("link_checks", {
+	link: text("link").notNull().primaryKey(),
+	blocked: text("blocked", { mode: "json" })
+		.$type<string[]>()
+		.notNull()
+		.default(sql`(json_array())`),
+	unblocked: text("unblocked", { mode: "json" })
+		.$type<string[]>()
+		.notNull()
+		.default(sql`(json_array())`),
+	unknown: text("unknown", { mode: "json" })
+		.$type<string[]>()
+		.notNull()
+		.default(sql`(json_array())`),
+	categories: text("categories", { mode: "json" })
+		.$type<Record<string, string>>()
+		.notNull()
+		.default(sql`(json_object())`),
+	/** Last successful check; null if every attempt so far has failed */
+	checkedAt: integer("checked_at", { mode: "timestamp_ms" }),
+	/** Last check attempt, successful or not (used to back off on failures) */
+	attemptedAt: integer("attempted_at", { mode: "timestamp_ms" }).notNull(),
+});
+
 export const usersRelations = relations(guildUsers, ({ one }) => ({
 	guild: one(guild, {
 		fields: [guildUsers.guildId],
@@ -269,3 +298,6 @@ export type SelectCategoryUser = typeof categoryUsers.$inferSelect;
 
 export type InsertLink = typeof links.$inferInsert;
 export type SelectLink = typeof links.$inferSelect;
+
+export type InsertLinkCheck = typeof linkChecks.$inferInsert;
+export type SelectLinkCheck = typeof linkChecks.$inferSelect;

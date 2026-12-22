@@ -9,12 +9,12 @@ import {
 	getManageableCategories,
 	NO_CATEGORY_PERMISSION_MESSAGE,
 } from "@utils/categoryPermissions";
-import { checkLinks } from "@utils/filterCheck";
 import { getFilterName } from "@utils/filterDisplay";
 import {
 	createSlashCommandErrorEmbed,
 	createUnexpectedErrorEmbed,
 } from "@utils/infoEmbeds";
+import { getCachedLinkChecks } from "@utils/linkCheckCache";
 import { LinkListPaginator } from "@utils/linkListPaginator";
 import { sql } from "drizzle-orm";
 import {
@@ -162,7 +162,7 @@ export default class ListCommand extends SubCommand {
 				}
 			}
 
-			const checks = await checkLinks(links.map((link) => link.link));
+			const checks = getCachedLinkChecks(links.map((link) => link.link));
 
 			for (const link of links) {
 				let ubf: string = "";

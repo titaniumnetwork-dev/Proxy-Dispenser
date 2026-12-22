@@ -1,5 +1,8 @@
 import { db, schema } from "@db";
-import { checkLink, type Link as LinkCheck } from "@utils/filterCheck";
+import {
+	type CachedLinkCheck,
+	getCachedLinkChecks,
+} from "@utils/linkCheckCache";
 import { applyMasqr } from "@utils/masqr";
 import { and, eq } from "drizzle-orm";
 import { err, ok, type Result } from "neverthrow";
@@ -32,51 +35,30 @@ class DispenseRejection extends Error {
 	override readonly name = "DispenseRejection";
 }
 
-const FILTER_CHECK_BATCH_SIZE = 10;
-
-// TODO: fix the slop code
 /**
- * Finds the links that are unblocked on the most of the given filters, checking
- * them against the filter check API on demand. Links are checked in random order,
- * in batches, and checking stops early once a link unblocked on every filter is found.
- * Every check result is recorded in `checks`.
+ * Picks the links unblocked on the most of the given filters, using cached
+ * filter check results. Links without a cached result are never preferred.
  */
-async function findBestLinks<T extends { readonly link: string }>(
+function findBestLinks<T extends { readonly link: string }>(
 	candidates: readonly T[],
 	filters: readonly string[],
-	checks: Map<string, LinkCheck>,
-): Promise<T[]> {
-	const shuffled = [...candidates];
-	for (let i = shuffled.length - 1; i > 0; i--) {
-		const j = Math.floor(Math.random() * (i + 1));
-		[shuffled[i], shuffled[j]] = [shuffled[j] as T, shuffled[i] as T];
-	}
-
+	checks: ReadonlyMap<string, CachedLinkCheck>,
+): T[] {
 	let best: T[] = [];
 	let maxUnblocked = 0;
-	for (let i = 0; i < shuffled.length; i += FILTER_CHECK_BATCH_SIZE) {
-		const batch = shuffled.slice(i, i + FILTER_CHECK_BATCH_SIZE);
-		const results = await Promise.all(batch.map((l) => checkLink(l.link)));
-		batch.forEach((link, j) => {
-			const result = results[j];
-			if (!result) return;
-			checks.set(link.link, result);
+	for (const candidate of candidates) {
+		const check = checks.get(candidate.link);
+		if (!check) continue;
 
-			const blocked = new Set(result.blocked);
-			const unblockedCount = filters.reduce(
-				(count, filterId) => count + (blocked.has(filterId) ? 0 : 1),
-				0,
-			);
-			if (unblockedCount > maxUnblocked) {
-				maxUnblocked = unblockedCount;
-				best = [link];
-			} else if (unblockedCount > 0 && unblockedCount === maxUnblocked) {
-				best.push(link);
-			}
-		});
-		if (maxUnblocked === filters.length) break;
+		const unblocked = new Set(check.unblocked);
+		const unblockedCount = filters.filter((f) => unblocked.has(f)).length;
+		if (unblockedCount > maxUnblocked) {
+			maxUnblocked = unblockedCount;
+			best = [candidate];
+		} else if (unblockedCount > 0 && unblockedCount === maxUnblocked) {
+			best.push(candidate);
+		}
 	}
-
 	return best;
 }
 
@@ -296,14 +278,20 @@ export async function dispense(options: Options): Promise<DispenseResult> {
 		.filter(([, roleId]) => memberRoleIds.includes(roleId))
 		.map(([filterId]) => filterId);
 
-	const checks = new Map<string, LinkCheck>();
+	const checks = priorityEnabled
+		? getCachedLinkChecks(available.map((l) => l.link))
+		: new Map<string, CachedLinkCheck>();
 	const prioritized =
 		priorityEnabled && filters.length > 0
-			? await findBestLinks(available, filters, checks)
+			? findBestLinks(available, filters, checks)
 			: [];
 
+	// Only say nothing matched if there were cached results to match against
 	const filterFallback =
-		priorityEnabled && filters.length > 0 && prioritized.length === 0;
+		priorityEnabled &&
+		filters.length > 0 &&
+		checks.size > 0 &&
+		prioritized.length === 0;
 	const sortedAvailable = prioritized.length > 0 ? prioritized : available;
 	const randomIndex = Math.floor(Math.random() * sortedAvailable.length);
 	const selectedLink = sortedAvailable[randomIndex];
@@ -473,10 +461,7 @@ export async function dispense(options: Options): Promise<DispenseResult> {
 		`Dispensed link to ${userId} in ${guildId}: ${selectedLink.link} (${categoryId})`,
 	);
 
-	const unblocked = priorityEnabled
-		? (checks.get(selectedLink.link) ?? (await checkLink(selectedLink.link)))
-				.unblocked
-		: [];
+	const unblocked = checks.get(selectedLink.link)?.unblocked ?? [];
 
 	return ok({
 		link: deliveredLink,
