@@ -336,6 +336,7 @@ export async function dispense(options: Options): Promise<DispenseResult> {
 			const userRow = tx
 				.select({
 					receivedLinks: schema.guildUsers.receivedLinks,
+					masqrLinks: schema.guildUsers.masqrLinks,
 					timesUserCycle: schema.guildUsers.timesUserCycle,
 				})
 				.from(schema.guildUsers)
@@ -384,6 +385,12 @@ export async function dispense(options: Options): Promise<DispenseResult> {
 			tx.update(schema.guildUsers)
 				.set({
 					receivedLinks: [...receivedLinks, selectedLink.link],
+					...(catRow?.masqrEnabled && {
+						masqrLinks: {
+							...userRow.masqrLinks,
+							[selectedLink.link]: deliveredLink,
+						},
+					}),
 					timesUserCycle: userRow.timesUserCycle + 1,
 				})
 				.where(

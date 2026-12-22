@@ -1,10 +1,11 @@
-import { db } from "@db";
+import { db, schema } from "@db";
 import { categoryAutocomplete } from "@utils/autocomplete";
 import { EmbedPaginator } from "@utils/embedPaginator";
 import {
 	createSlashCommandErrorEmbed,
 	createUnexpectedErrorEmbed,
 } from "@utils/infoEmbeds";
+import { and, eq, inArray } from "drizzle-orm";
 import {
 	Command,
 	type CommandContext,
@@ -49,7 +50,7 @@ export default class HistoryCommand extends Command {
 			db.query.guildUsers.findFirst({
 				where: (u, { eq, and }) =>
 					and(eq(u.guildId, guildId), eq(u.userId, userId)),
-				columns: { receivedLinks: true },
+				columns: { receivedLinks: true, masqrLinks: true },
 			}),
 		);
 		if (!userOk) {
@@ -70,28 +71,55 @@ export default class HistoryCommand extends Command {
 			return;
 		}
 
-		let filtered = receivedLinks;
-		if (categoryFilter) {
-			const [linksOk, linksError, categoryLinks] = await t(
-				db.query.links.findMany({
-					where: (l, { eq, and }) =>
-						and(eq(l.guildId, guildId), eq(l.categoryId, categoryFilter)),
-					columns: { link: true },
-				}),
+		const [linksOk, linksError, guildLinks] = await t(
+			db
+				.select({
+					link: schema.links.link,
+					categoryId: schema.links.categoryId,
+					masqrEnabled: schema.categories.masqrEnabled,
+				})
+				.from(schema.links)
+				.innerJoin(
+					schema.categories,
+					and(
+						eq(schema.categories.guildId, schema.links.guildId),
+						eq(schema.categories.categoryId, schema.links.categoryId),
+					),
+				)
+				.where(
+					and(
+						eq(schema.links.guildId, guildId),
+						inArray(schema.links.link, receivedLinks),
+					),
+				),
+		);
+		if (!linksOk) {
+			ctx.client.logger.error(
+				`Failed to fetch history link categories: ${linksError}`,
 			);
-			if (!linksOk || !categoryLinks) {
-				ctx.client.logger.error(
-					`Failed to fetch category links: ${linksError}`,
-				);
-				await ctx.editOrReply({
-					embeds: [createUnexpectedErrorEmbed("filtering by category")],
-					flags: MessageFlags.Ephemeral,
-				});
-				return;
-			}
-			const linksByCategory = new Set(categoryLinks.map((l) => l.link));
-			filtered = receivedLinks.filter((link) => linksByCategory.has(link));
+			await ctx.editOrReply({
+				embeds: [createUnexpectedErrorEmbed("fetching your history")],
+				flags: MessageFlags.Ephemeral,
+			});
+			return;
 		}
+
+		const categoryByLink = new Map<
+			string,
+			{ categoryId: string; masqrEnabled: boolean }
+		>();
+		for (const row of guildLinks) {
+			categoryByLink.set(row.link, {
+				categoryId: row.categoryId,
+				masqrEnabled: Boolean(row.masqrEnabled),
+			});
+		}
+
+		const filtered = categoryFilter
+			? receivedLinks.filter(
+					(link) => categoryByLink.get(link)?.categoryId === categoryFilter,
+				)
+			: receivedLinks;
 
 		if (filtered.length === 0) {
 			await ctx.editOrReply({
@@ -103,6 +131,19 @@ export default class HistoryCommand extends Command {
 			return;
 		}
 
+		const masqrLinks = userRow?.masqrLinks ?? {};
+		const formatLink = (link: string) => {
+			const category = categoryByLink.get(link);
+			const masqrLink = masqrLinks[link];
+			// Masqr links carry license credentials, so show them as copyable text
+			const display = masqrLink
+				? `\`${masqrLink}\``
+				: category?.masqrEnabled
+					? `\`${link}\``
+					: link;
+			return category ? `${display} - ${category.categoryId}` : display;
+		};
+
 		const linksPerPage = 10;
 		const pages: Embed[] = [];
 		const totalPages = Math.ceil(filtered.length / linksPerPage);
@@ -113,7 +154,9 @@ export default class HistoryCommand extends Command {
 				(i + 1) * linksPerPage,
 			);
 			const description = pageLinks
-				.map((link, idx) => `${i * linksPerPage + idx + 1}. ${link}`)
+				.map(
+					(link, idx) => `${i * linksPerPage + idx + 1}. ${formatLink(link)}`,
+				)
 				.join("\n");
 
 			const embed = new Embed()

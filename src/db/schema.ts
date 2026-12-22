@@ -90,6 +90,11 @@ export const guildUsers = sqliteTable(
 			.$type<string[]>()
 			.notNull()
 			.default(sql`(json_array())`),
+		/** Masqr links the user was given, keyed by the source link in `receivedLinks` */
+		masqrLinks: text("masqr_links", { mode: "json" })
+			.$type<Record<string, string>>()
+			.notNull()
+			.default(sql`(json_object())`),
 		timesMonthlyCycle: integer("times_monthly_cycle").notNull().default(0),
 		timesUserCycle: integer("times_user_cycle").notNull().default(0),
 		firstTimeUserCycleTimestamp: integer("first_time_user_cycle_timestamp", {
