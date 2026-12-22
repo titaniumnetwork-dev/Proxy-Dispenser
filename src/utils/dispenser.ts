@@ -25,6 +25,8 @@ export interface Dispensed {
 	readonly hasMore: boolean;
 	readonly filterFallback: boolean;
 	readonly priorityEnabled: boolean;
+	/** Whether `link` is a Masqr link (contains license credentials) */
+	readonly masqrEnabled: boolean;
 	/** Filters the source link is unblocked on (empty if the filter API is disabled for the category) */
 	readonly unblocked: readonly string[];
 }
@@ -470,6 +472,7 @@ export async function dispense(options: Options): Promise<DispenseResult> {
 		hasMore: available.length > 1,
 		filterFallback,
 		priorityEnabled,
+		masqrEnabled: Boolean(catRow?.masqrEnabled),
 		unblocked,
 	});
 }

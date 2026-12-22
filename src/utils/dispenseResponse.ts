@@ -93,7 +93,14 @@ export async function handleDispense(
 		.addFields(
 			{ name: "Type", value: categoryId, inline: true },
 			{ name: "Remaining", value: String(dispensed.remaining), inline: true },
-			{ name: "Link", value: `${dispensed.link}`, inline: false },
+			{
+				name: "Link",
+				// Masqr links carry license credentials, so show them as copyable text
+				value: dispensed.masqrEnabled
+					? `\`\`\`\n${dispensed.link}\n\`\`\``
+					: dispensed.link,
+				inline: false,
+			},
 			// Filter check is off for this category, so there are no results to show
 			...(dispensed.priorityEnabled ? unblockedFields(unblocked) : []),
 		);
