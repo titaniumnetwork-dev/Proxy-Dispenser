@@ -1,1 +1,1 @@
-ALTER TABLE `guild_users` ADD `masqr_links` text DEFAULT (json_object()) NOT NULL;
+ALTER TABLE `guild_users` ADD `masqr_links` text DEFAULT '{}' NOT NULL;

@@ -94,7 +94,8 @@ export const guildUsers = sqliteTable(
 		masqrLinks: text("masqr_links", { mode: "json" })
 			.$type<Record<string, string>>()
 			.notNull()
-			.default(sql`(json_object())`),
+			// Must be a constant: SQLite rejects expression defaults in ALTER TABLE ADD
+			.default(sql`'{}'`),
 		timesMonthlyCycle: integer("times_monthly_cycle").notNull().default(0),
 		timesUserCycle: integer("times_user_cycle").notNull().default(0),
 		firstTimeUserCycleTimestamp: integer("first_time_user_cycle_timestamp", {

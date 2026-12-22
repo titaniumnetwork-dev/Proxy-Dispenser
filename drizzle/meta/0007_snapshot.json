@@ -451,7 +451,7 @@
 					"primaryKey": false,
 					"notNull": true,
 					"autoincrement": false,
-					"default": "(json_object())"
+					"default": "'{}'"
 				},
 				"times_monthly_cycle": {
 					"name": "times_monthly_cycle",
