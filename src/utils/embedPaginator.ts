@@ -58,11 +58,14 @@ export class EmbedPaginator {
 		const firstEmbed = this.embeds[0];
 		if (!firstEmbed) return;
 
-		const message = await this.ctx.editOrReply({
-			embeds: [firstEmbed],
-			components: [this.getNavigationRow()],
-			flags: this.ephemeral ? MessageFlags.Ephemeral : undefined,
-		});
+		const message = await this.ctx.editOrReply(
+			{
+				embeds: [firstEmbed],
+				components: [this.getNavigationRow()],
+				flags: this.ephemeral ? MessageFlags.Ephemeral : undefined,
+			},
+			true,
+		);
 
 		if (!message) return;
 

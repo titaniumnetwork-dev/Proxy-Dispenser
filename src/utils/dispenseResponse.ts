@@ -1,13 +1,16 @@
 import { dispense } from "@utils/dispenser";
 import { formatFilterFields } from "@utils/filterDisplay";
-import { ActionRow, Button, type ComponentContext, Embed } from "seyfert";
+import {
+	ActionRow,
+	Button,
+	type ComponentContext,
+	Embed,
+	type WebhookMessageStructure,
+} from "seyfert";
 import { ButtonStyle, MessageFlags } from "seyfert/lib/types";
 
 export type DispenseResponseType =
-	| "editOrReply"
-	| "write"
-	| "followup"
-	| "wait";
+	"editOrReply" | "write" | "followup" | "wait";
 
 const UNBLOCKED_COLUMN_LINES = 8;
 

@@ -99,10 +99,13 @@ export class LinkListPaginator {
 		const firstPage = this.pages[0];
 		if (!firstPage) return;
 
-		const message = await this.ctx.editOrReply({
-			components: this.getPageComponents(),
-			flags,
-		});
+		const message = await this.ctx.editOrReply(
+			{
+				components: this.getPageComponents(),
+				flags,
+			},
+			true,
+		);
 		if (!message) return;
 
 		const collector = message.createComponentCollector({
