@@ -48,6 +48,7 @@ export default class ListCategoriesCommand extends SubCommand {
 					roleId: schema.categories.roleId,
 					emojiId: schema.categories.emojiId,
 					masqrEnabled: schema.categories.masqrEnabled,
+					filterApiEnabled: schema.categories.filterApiEnabled,
 					dispenserLimit: schema.categories.dispenserLimit,
 				})
 				.from(schema.categories)
@@ -99,12 +100,13 @@ export default class ListCategoriesCommand extends SubCommand {
 				: " [No channel] ";
 			const role = cat.roleId ? ` [<@&${cat.roleId}>]` : " [No role]";
 			const masqr = cat.masqrEnabled ? " [Masqr]" : "";
+			const filterCheck = cat.filterApiEnabled ? "" : " [Filter check off]";
 			const limit =
 				cat.dispenserLimit != null
 					? ` [limit: ${cat.dispenserLimit}]`
 					: " [limit: default]";
 			const position = index + 1;
-			return `${position}: ${emoji}**${cat.categoryId}**${role}${channel}${masqr}${limit} - ${cat.linkCount} link${cat.linkCount !== 1 ? "s" : ""}`;
+			return `${position}: ${emoji}**${cat.categoryId}**${role}${channel}${masqr}${filterCheck}${limit} - ${cat.linkCount} link${cat.linkCount !== 1 ? "s" : ""}`;
 		});
 
 		const embed = new Embed()

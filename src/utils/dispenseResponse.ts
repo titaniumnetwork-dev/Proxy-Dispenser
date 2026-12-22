@@ -94,7 +94,8 @@ export async function handleDispense(
 			{ name: "Type", value: categoryId, inline: true },
 			{ name: "Remaining", value: String(dispensed.remaining), inline: true },
 			{ name: "Link", value: `${dispensed.link}`, inline: false },
-			...unblockedFields(unblocked),
+			// Filter check is off for this category, so there are no results to show
+			...(dispensed.priorityEnabled ? unblockedFields(unblocked) : []),
 		);
 
 	const row = new ActionRow<Button>();
