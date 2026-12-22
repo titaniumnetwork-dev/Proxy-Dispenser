@@ -115,11 +115,14 @@ export default class HistoryCommand extends Command {
 			});
 		}
 
-		const filtered = categoryFilter
-			? receivedLinks.filter(
-					(link) => categoryByLink.get(link)?.categoryId === categoryFilter,
-				)
-			: receivedLinks;
+		// receivedLinks is in dispense order, so reverse it to show the newest first
+		const filtered = (
+			categoryFilter
+				? receivedLinks.filter(
+						(link) => categoryByLink.get(link)?.categoryId === categoryFilter,
+					)
+				: receivedLinks
+		).toReversed();
 
 		if (filtered.length === 0) {
 			await ctx.editOrReply({
