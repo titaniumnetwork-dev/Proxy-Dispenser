@@ -50,7 +50,6 @@ export const guild = sqliteTable("guild", {
 		.notNull()
 		.default("cohort"),
 	automaticDispense: integer("automatic_dispense").notNull().default(0),
-	docsUrl: text("docs_url"),
 	reportsChannelId: snowflake("reports_channel_id"),
 });
 

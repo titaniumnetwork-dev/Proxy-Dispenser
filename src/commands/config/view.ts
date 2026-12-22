@@ -95,11 +95,6 @@ export default class ViewCommand extends SubCommand {
 					inline: true,
 				},
 				{
-					name: "Docs URL",
-					value: guildRow.docsUrl ?? "Not set",
-					inline: true,
-				},
-				{
 					name: "Bonus Role Limits",
 					value: premiumLimitDisplay,
 					inline: false,

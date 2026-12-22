@@ -1,0 +1,1 @@
+ALTER TABLE `guild` DROP COLUMN `docs_url`;

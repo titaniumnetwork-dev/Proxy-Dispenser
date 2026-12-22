@@ -47,7 +47,7 @@ export default createEvent({
 						`
 						Dispenser is a link management utility that protects proxy links on your Discord server. It is intelligent and prevents your service from burning through links through advanced distribution systems. To get started, you can add your first link with \`/links add\` if you have a link list ready, configure options such as the log channel, monthly cycle, or monthly limit, and finally create a panel channel with \`/dispense create-panel\`. You may also forgo a panel and instruct your users to run \`/dispense get-link\` to receive a link.
 						
-						Server Managers and Administrators - Configure authorized roles for the bot, and add overrides as needed (Recommended: Make \`/links\` and \`/category\` available to link deployers). \`/docs\` and \`/history\` are available to all users.`,
+						Server Managers and Administrators - Configure authorized roles for the bot, and add overrides as needed (Recommended: Make \`/links\` and \`/category\` available to link deployers). \`/history\` is available to all users.`,
 					),
 				],
 			}),

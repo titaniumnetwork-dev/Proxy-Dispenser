@@ -43,6 +43,13 @@
 			"when": 1797901329438,
 			"tag": "0005_link_checks_cache",
 			"breakpoints": true
+		},
+		{
+			"idx": 6,
+			"version": "6",
+			"when": 1797903926652,
+			"tag": "0006_drop_docs_url",
+			"breakpoints": true
 		}
 	]
 }
